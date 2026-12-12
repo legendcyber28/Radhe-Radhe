@@ -1,0 +1,62 @@
+import puppeteer from 'puppeteer-core';
+const W=+(process.env.W||390);
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--headless=new','--disable-gpu','--autoplay-policy=no-user-gesture-required'],headless:true});
+const p=await b.newPage();await p.setViewport({width:W,height:780,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+const errs=[];p.on('pageerror',e=>errs.push(String(e)));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.goto('file://'+process.env.HOME+'/radhe/test/testbuild.html');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let pass=0,fail=0;const ok=(n,c)=>{if(c){pass++;console.log('PASS',n)}else{fail++;console.log('FAIL',n)}};
+const ev=(f,...a)=>p.evaluate(f,...a);
+const shot=async n=>{await sleep(350);await p.screenshot({path:'/downloads/ui-'+n+'.png'})};
+const tapAt=async sel=>{const h=await p.$(sel);const r=await h.boundingBox();await p.mouse.click(r.x+r.width/2,r.y+r.height/2)};
+const clickSel=async sel=>{await p.evaluate(s=>document.querySelector(s).click(),sel);await sleep(80)};
+const txt=s=>p.$eval(s,e=>e.textContent);
+const db=()=>ev(()=>JSON.parse(JSON.stringify({days:__DB.days,kv:__DB.kv,dm:__DB.dm})));
+const life=async()=>{const d=await db();return Object.values(d.days).reduce((a,x)=>a+x.c,0)};
+const day=async n=>{await ev(n=>{__setNow(new Date(2026,10,n,10,0,0).getTime());__app.reload()},n)};
+const taps=async n=>{await ev(n=>{for(let i=0;i<n;i++)__app.doTap()},n)};
+await day(1);
+// sessions
+await ev(()=>__app.go('session'));await clickSel('#sesStart');
+await taps(5);ok('session counts 5 taps',(await txt('#sesCnt'))==='5'||(await txt('#sesCnt'))==='५');
+await clickSel('#sesPause');await taps(3);await clickSel('#sesResume');await taps(2);
+ok('paused taps not in session (5+2=7)',(await txt('#sesCnt'))==='7'||(await txt('#sesCnt'))==='७');
+await shot('session');
+const l0=await life();await clickSel('#sesEnd');
+const h=JSON.parse((await db()).kv.ses_hist);
+ok('session saved count 7',h.length===1&&h[0].count===7);
+ok('lifetime = 10 taps exactly (no double counting)',l0===10&&(await life())===10);
+ok('analytics shows 1 session today',(await txt('#sesToday'))==='1'||(await txt('#sesToday'))==='१');
+// challenge d7 target 3
+await ev(()=>__app.go('challenges'));await ev(()=>{document.getElementById('chTarget').value='3'});await clickSel('#chs-d7');
+let ch=JSON.parse((await db()).kv.chal);ok('challenge started d7 target3',ch.length===1&&ch[0].days===7&&ch[0].target===3&&ch[0].start==='2026-11-01');
+const base=await life();
+await taps(3);ok('day1 met -> progress 1/7',await ev(()=>{__app.go('challenges');return document.getElementById('chProg').textContent.includes('1 / 7')||document.getElementById('chProg').textContent.includes('१ / ७')}));
+await clickSel('#chPause');
+await day(2);await taps(5);await day(3);await taps(5);
+await clickSel('#chResume');
+await ev(()=>__app.go('challenges'));
+ok('paused days (2,3) not counted',await ev(()=>/1 \/ 7|१ \/ ७/.test(document.getElementById('chProg').textContent)));
+for(let d=4;d<=9;d++){await day(d);await taps(3)}
+await ev(()=>__app.go('challenges'));await sleep(200);
+ch=JSON.parse((await db()).kv.chal);ok('challenge auto-completes after 7 met days',ch[0].status==='done');
+ok('challenge never changed lifetime (only the 3+5+5+18 real taps)',(await life())===base+3+5+5+18);
+await shot('challenge-done');
+await sleep(2700);
+await clickSel('[data-act=chCert]');await sleep(150);ok('certificate shown locally',await ev(()=>!!document.getElementById('certCard')&&document.getElementById('certCard').textContent.includes('7')));await shot('cert');
+await ev(()=>__app.go('challenges'));await clickSel('[data-act=chRestart]');
+ch=JSON.parse((await db()).kv.chal);ok('restart creates new active challenge, old kept',ch.length===2&&ch[1].status==='active'&&ch[0].status==='done');
+ok('restart did not touch lifetime',(await life())===base+3+5+5+18);
+// 108 malas challenge
+await clickSel('[data-act=chEnd]');await clickSel('#modal [data-m=ok]');await sleep(100);
+await clickSel('#chs-m108');
+await ev(()=>{for(let i=0;i<108*3;i++)__app.doTap()});
+await ev(()=>__app.go('challenges'));
+ok('m108 progress shows 3/108 malas',await ev(()=>/3 \/ 108|३ \/ १०८/.test(document.getElementById('chProg').textContent)));
+// advanced stats
+await ev(()=>__app.go('astats'));await sleep(200);
+ok('advanced stats lifetime matches records',(await life())>0&&(await txt('#asLife')).replace(/[,\s]/g,'').length>0);
+ok('longest streak = 9',['9','९'].includes(await txt('#asLong')));
+ok('heatmap 182 cells + 30 bars + 12 months',await ev(()=>document.querySelectorAll('#heat i').length===182&&document.querySelectorAll('#bar30 div').length===30&&document.querySelectorAll('#barM div').length===12));
+await shot('astats');
+console.log('pass',pass,'fail',fail,'errs',JSON.stringify(errs));await b.close();

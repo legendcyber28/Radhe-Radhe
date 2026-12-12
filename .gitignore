@@ -1,0 +1,20 @@
+# Build output
+android/build/
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Signing material - never commit
+*.jks
+*.keystore
+*.p12
+keystore.properties
+*.pass
+
+# Tooling
+node_modules/
+.DS_Store
+*.log

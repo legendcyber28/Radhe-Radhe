@@ -1,0 +1,21 @@
+const C=require('../app/assets/core.js');let p=0,f=0;
+function ok(n,c){if(c){p++;console.log('PASS',n)}else{f++;console.log('FAIL',n)}}
+const map=C.toMap([{d:'2026-11-20',c:100,m:0},{d:'2026-11-27',c:300,m:2},{d:'2026-11-28',c:50,m:0},{d:'2026-11-29',c:108,m:1},{d:'2026-10-31',c:10,m:0},{d:'2026-11-10',c:5,m:0},{d:'2026-11-11',c:5,m:0}]);
+const s=C.stats(map,'2026-11-29');
+ok('today',s.today===108);ok('yesterday',s.yesterday===50);
+ok('week (last 7 days)',s.week===108+50+300+0+0+0+0);
+ok('month Nov',s.month===100+300+50+108+5+5);
+ok('lifetime',s.lifetime===578);ok('malas',s.malas===3);
+ok('best day',s.best.d==='2026-11-27'&&s.best.c===300);
+ok('avg per day since first',s.avg===Math.round(578/(C.diffDays('2026-10-31','2026-11-29')+1)));
+ok('current streak 3',s.streak===3);ok('longest streak 3',s.longest===3);
+const m2=C.toMap([{d:'2026-11-28',c:5,m:0}]);
+ok('streak alive if today empty but yesterday done',C.stats(m2,'2026-11-29').streak===1);
+ok('streak broken after a missed day',C.stats(m2,'2026-11-30').streak===0);
+ok('month boundary addDays',C.addDays('2026-12-31',1)==='2027-01-01'&&C.addDays('2026-03-01',-1)==='2026-02-28');
+ok('leap day',C.addDays('2028-02-28',1)==='2028-02-29');
+ok('empty stats',C.stats({}, '2026-11-29').avg===0&&C.stats({}, '2026-11-29').best.d===null);
+const g=C.monthCells(2026,11,map);ok('nov 2026 has 30 days, starts Sunday',g.days.length===30&&g.lead===0);
+ok('pct',C.pct(54,108)===50&&C.pct(500,108)===100&&C.pct(1,0)===0);
+const sr=C.series(map,'2026-11-29',7);ok('series 7',sr.length===7&&sr[6].c===108&&sr[0].d==='2026-11-23');
+console.log(p+' passed, '+f+' failed');process.exit(f?1:0);
